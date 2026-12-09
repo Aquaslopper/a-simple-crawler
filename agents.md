@@ -1,5 +1,6 @@
 # AGENT OPERATIONAL DIRECTIVE & ENVIRONMENT GUIDE
 
+Forbidden: you are not allowed to create or change: test // tools folder // readme // 
 ---
 
 ## 1. STRICT RULE: Zero Unauthorized Invention (Scope Lock)
