@@ -141,32 +141,6 @@ void DrawRaycastView(const Player& player, Texture2D wallTexture) {
     }
 }
 
-void DrawDungeonMap(const Player& player) {
-    constexpr float cellSize = 7.0f;
-    const float mapWidth = cellSize * kMapWidth;
-    const float mapX = kView.x + kView.width - mapWidth - 14.0f;
-    const float mapY = kView.y + 14.0f;
-    DrawRectangle(static_cast<int>(mapX - 6.0f), static_cast<int>(mapY - 6.0f),
-                  static_cast<int>(mapWidth + 12.0f), static_cast<int>(cellSize * kMapHeight + 12.0f),
-                  {12, 10, 13, 190});
-
-    for (int y = 0; y < kMapHeight; ++y) {
-        for (int x = 0; x < kMapWidth; ++x) {
-            const Color color = IsWall(x, y) ? Color{170, 73, 36, 255}
-                                              : Color{42, 28, 24, 255};
-            DrawRectangle(static_cast<int>(mapX + x * cellSize),
-                          static_cast<int>(mapY + y * cellSize),
-                          static_cast<int>(cellSize - 1.0f),
-                          static_cast<int>(cellSize - 1.0f), color);
-        }
-    }
-
-    const Vector2 playerPosition = {mapX + player.x * cellSize, mapY + player.y * cellSize};
-    const Vector2 facing = {playerPosition.x + std::cos(player.angle) * 7.0f,
-                            playerPosition.y + std::sin(player.angle) * 7.0f};
-    DrawCircleV(playerPosition, 2.5f, {255, 203, 115, 255});
-    DrawLineEx(playerPosition, facing, 1.5f, {255, 203, 115, 255});
-}
 }  // namespace
 
 int main() {
@@ -195,7 +169,6 @@ int main() {
         BeginDrawing();
         ClearBackground(BLACK);
         DrawRaycastView(player, wallTexture);
-        DrawDungeonMap(player);
         DrawTexture(overlay, 0, 0, WHITE);
         EndDrawing();
     }
