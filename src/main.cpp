@@ -141,23 +141,30 @@ void DrawRaycastView(const Player& player, Texture2D wallTexture) {
     }
 }
 
-void DrawDungeonMap(const Player& player) {
-    constexpr float cellSize = 7.0f;
+void DrawDungeonMap(const Player& player, Texture2D tilemap) {
+    constexpr float cellSize = 16.0f;
+    constexpr int kFloorTileGid = 49;
+    constexpr int kWallTileGid = 47;
     const float mapWidth = cellSize * kMapWidth;
-    const float mapX = kView.x + kView.width - mapWidth - 14.0f;
-    const float mapY = kView.y + 14.0f;
+    const float mapX = kView.x + kView.width - mapWidth - 40.0f;
+    const float mapY = kView.y + 40.0f;
     DrawRectangle(static_cast<int>(mapX - 6.0f), static_cast<int>(mapY - 6.0f),
-                  static_cast<int>(mapWidth + 12.0f), static_cast<int>(cellSize * kMapHeight + 12.0f),
-                  {12, 10, 13, 190});
+                  static_cast<int>(mapWidth + 12.0f),
+                  static_cast<int>(cellSize * kMapHeight + 12.0f), {12, 10, 13, 190});
 
     for (int y = 0; y < kMapHeight; ++y) {
         for (int x = 0; x < kMapWidth; ++x) {
-            const Color color = IsWall(x, y) ? Color{170, 73, 36, 255}
-                                              : Color{42, 28, 24, 255};
-            DrawRectangle(static_cast<int>(mapX + x * cellSize),
-                          static_cast<int>(mapY + y * cellSize),
-                          static_cast<int>(cellSize - 1.0f),
-                          static_cast<int>(cellSize - 1.0f), color);
+            const int tileGid = IsWall(x, y) ? kWallTileGid : kFloorTileGid;
+            const int tileId = tileGid - 1;
+            const Rectangle source = {
+                static_cast<float>((tileId % 12) * 17),
+                static_cast<float>((tileId / 12) * 17),
+                16.0f,
+                16.0f,
+            };
+            const Rectangle destination = {mapX + x * cellSize, mapY + y * cellSize,
+                                           cellSize, cellSize};
+            DrawTexturePro(tilemap, source, destination, {0.0f, 0.0f}, 0.0f, WHITE);
         }
     }
 
@@ -180,9 +187,11 @@ int main() {
 
     const Texture2D overlay = LoadTexture(overlayPath.c_str());
     const Texture2D wallTexture = LoadTexture((assetRoot + "wall_tile.png").c_str());
-    if (overlay.id == 0 || wallTexture.id == 0) {
+    const Texture2D dungeonTiles = LoadTexture((assetRoot + "tiny-dungeon/tilemap.png").c_str());
+    if (overlay.id == 0 || wallTexture.id == 0 || dungeonTiles.id == 0) {
         if (overlay.id != 0) UnloadTexture(overlay);
         if (wallTexture.id != 0) UnloadTexture(wallTexture);
+        if (dungeonTiles.id != 0) UnloadTexture(dungeonTiles);
         CloseWindow();
         return 1;
     }
@@ -195,11 +204,12 @@ int main() {
         BeginDrawing();
         ClearBackground(BLACK);
         DrawRaycastView(player, wallTexture);
-        DrawDungeonMap(player);
+        DrawDungeonMap(player, dungeonTiles);
         DrawTexture(overlay, 0, 0, WHITE);
         EndDrawing();
     }
 
+    UnloadTexture(dungeonTiles);
     UnloadTexture(wallTexture);
     UnloadTexture(overlay);
     CloseWindow();
