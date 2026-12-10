@@ -46,7 +46,7 @@ int main() {
     SetMaterialTexture(&slabModel.materials[0], MATERIAL_MAP_DIFFUSE, floorTex);
 
     Camera3D camera = {};
-    camera.position = Vector3{ 3.0f, 0.5f, 5.5f };
+    camera.position = Vector3{ 5.5f, 0.5f, 5.5f };
     camera.target = Vector3{ 3.0f, 0.5f, 4.5f };
     camera.up = Vector3{ 0.0f, 1.0f, 0.0f };
     camera.fovy = 50.0f;
@@ -56,7 +56,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        const float moveSpeed = 2.0f;
+        const float moveSpeed = 1.6f;
         const float rotSpeed = 1.8f;
         const float margin = 0.2f;
 
