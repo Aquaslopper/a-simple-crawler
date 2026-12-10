@@ -12,19 +12,18 @@ static const int VIEW_Y = 202;
 static const int VIEW_W = 698;
 static const int VIEW_H = 505;
 
-static bool IsWallNeighbor(int col, int row) {
-    if (col < 0 || col >= MAP_W || row < 0 || row >= MAP_H) return false;
-    return IsWallTile(DUNGEON_MAP[row][col]);
-}
-
-static int GetWallPiece(int col, int row) {
-    bool n = IsWallNeighbor(col, row - 1);
-    bool s = IsWallNeighbor(col, row + 1);
-    bool e = IsWallNeighbor(col + 1, row);
-    bool w = IsWallNeighbor(col - 1, row);
-    if ((e && w) || (n && s)) return PIECE_BOTH;
-    if (e || n) return PIECE_LEFT;
-    if (w || s) return PIECE_RIGHT;
+// left/right are texture-space edges as seen from outside each wall face.
+static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
+    const int tile = DUNGEON_MAP[row][col];
+    const int lc = col + leftCol, lr = row + leftRow;
+    const int rc = col - leftCol, rr = row - leftRow;
+    const bool leftContinues = lc >= 0 && lc < MAP_W && lr >= 0 && lr < MAP_H &&
+                               DUNGEON_MAP[lr][lc] == tile;
+    const bool rightContinues = rc >= 0 && rc < MAP_W && rr >= 0 && rr < MAP_H &&
+                                DUNGEON_MAP[rr][rc] == tile;
+    if (!leftContinues && !rightContinues) return PIECE_BOTH;
+    if (!leftContinues) return PIECE_LEFT;
+    if (!rightContinues) return PIECE_RIGHT;
     return PIECE_CENTER;
 }
 
@@ -43,16 +42,26 @@ int main() {
         }
         SetMaterialTexture(&tileModels[i].materials[0], MATERIAL_MAP_DIFFUSE, tileTextures[i]);
     }
+    // Rotate the horizontal plane +90 degrees around X: top of the image
+    // becomes +Y, its normal becomes +Z. Yaw below orients each wall face.
+    const Matrix wallFaceRotation = {
+        1, 0,  0, 0,
+        0, 0, -1, 0,
+        0, 1,  0, 0,
+        0, 0,  0, 1
+    };
     Texture2D stonePieceTextures[PIECE_COUNT];
     Model stonePieceModels[PIECE_COUNT];
     Texture2D sandPieceTextures[PIECE_COUNT];
     Model sandPieceModels[PIECE_COUNT];
     for (int i = 0; i < PIECE_COUNT; i++) {
         stonePieceTextures[i] = LoadTexture(WALL_STONE_PIECES[i]);
-        stonePieceModels[i] = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+        stonePieceModels[i] = LoadModelFromMesh(GenMeshPlane(1.0f, 1.0f, 1, 1));
+        stonePieceModels[i].transform = wallFaceRotation;
         SetMaterialTexture(&stonePieceModels[i].materials[0], MATERIAL_MAP_DIFFUSE, stonePieceTextures[i]);
         sandPieceTextures[i] = LoadTexture(WALL_SAND_PIECES[i]);
-        sandPieceModels[i] = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+        sandPieceModels[i] = LoadModelFromMesh(GenMeshPlane(1.0f, 1.0f, 1, 1));
+        sandPieceModels[i].transform = wallFaceRotation;
         SetMaterialTexture(&sandPieceModels[i].materials[0], MATERIAL_MAP_DIFFUSE, sandPieceTextures[i]);
     }
     Texture2D ceilingTextures[CEILING_COUNT];
@@ -87,10 +96,25 @@ int main() {
                 float z = (float)row + 0.5f;
                 int tile = DUNGEON_MAP[row][col];
                 if (IsWallTile(tile)) {
-                    Model wallModel = tileModels[tile];
-                    if (tile == TILE_WALL_STONE) wallModel = stonePieceModels[GetWallPiece(col, row)];
-                    else if (tile == TILE_WALL_SAND) wallModel = sandPieceModels[GetWallPiece(col, row)];
-                    DrawModel(wallModel, Vector3{ x, 0.5f, z }, 1.0f, WHITE);
+                    if (HasWallPieces(tile)) {
+                        // South, east, north, west: skip faces hidden by walls.
+                        static const int dx[4] = {0, 1, 0, -1};
+                        static const int dz[4] = {1, 0, -1, 0};
+                        for (int face = 0; face < 4; face++) {
+                            const int nc = col + dx[face], nr = row + dz[face];
+                            if (nc < 0 || nc >= MAP_W || nr < 0 || nr >= MAP_H ||
+                                IsWallTile(DUNGEON_MAP[nr][nc])) continue;
+                            const int piece = GetWallPiece(col, row, -dz[face], dx[face]);
+                            const Model wallFace = tile == TILE_WALL_STONE ?
+                                stonePieceModels[piece] : sandPieceModels[piece];
+                            DrawModelEx(wallFace,
+                                Vector3{x + dx[face]*0.5f, 0.5f, z + dz[face]*0.5f},
+                                Vector3{0.0f, 1.0f, 0.0f}, face*90.0f,
+                                Vector3{1.0f, 1.0f, 1.0f}, WHITE);
+                        }
+                    } else {
+                        DrawModel(tileModels[tile], Vector3{x, 0.5f, z}, 1.0f, WHITE);
+                    }
                 } else {
                     DrawModel(tileModels[tile], Vector3{ x, -0.01f, z }, 1.0f, WHITE);
                     DrawModel(ceilingModels[CEILING_MAP[row][col]], Vector3{ x, 1.01f, z }, 1.0f, WHITE);
