@@ -12,6 +12,30 @@ static const int VIEW_Y = 202;
 static const int VIEW_W = 698;
 static const int VIEW_H = 505;
 
+// Chipped key in the cartoon keyboard's top row; clicking it opens options.
+static const Rectangle MENU_KEY = { 540.0f, 894.0f, 86.0f, 48.0f };
+// Options panel, drawn inside the CRT's transparent screen cut-out.
+static const Rectangle MENU_PANEL = { 648.0f, 246.0f, 612.0f, 424.0f };
+static const Rectangle MENU_FULLSCREEN_ITEM = {
+    MENU_PANEL.x + 26.0f, MENU_PANEL.y + 104.0f,
+    MENU_PANEL.width - 52.0f, 64.0f
+};
+
+static void DrawOptionsMenu(bool fullscreen, bool fullscreenHover) {
+    DrawRectangleRec(MENU_PANEL, Fade(BLACK, 0.9f));
+    DrawRectangleLinesEx(MENU_PANEL, 3.0f, LIGHTGRAY);
+    DrawText("OPTIONS", (int)MENU_PANEL.x + 26, (int)MENU_PANEL.y + 24, 36, RAYWHITE);
+    DrawLine((int)MENU_PANEL.x + 26, (int)MENU_PANEL.y + 84,
+             (int)(MENU_PANEL.x + MENU_PANEL.width) - 26, (int)MENU_PANEL.y + 84, GRAY);
+    if (fullscreenHover) DrawRectangleRec(MENU_FULLSCREEN_ITEM, Fade(RAYWHITE, 0.12f));
+    DrawText(TextFormat("FULLSCREEN: %s", fullscreen ? "ON" : "OFF"),
+             (int)MENU_FULLSCREEN_ITEM.x + 22,
+             (int)(MENU_FULLSCREEN_ITEM.y + (MENU_FULLSCREEN_ITEM.height - 28.0f)*0.5f),
+             28, fullscreenHover ? WHITE : LIGHTGRAY);
+    DrawText("CLICK THE KEY AGAIN TO CLOSE", (int)MENU_PANEL.x + 26,
+             (int)(MENU_PANEL.y + MENU_PANEL.height) - 40, 18, GRAY);
+}
+
 // left/right are texture-space edges as seen from outside each wall face.
 static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
     const int tile = DUNGEON_MAP[row][col];
@@ -84,10 +108,11 @@ int main() {
     camera.projection = CAMERA_PERSPECTIVE;
 
     Player player;
+    bool optionsOpen = false;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        UpdateMovement(player, camera, dt);
+        if (!optionsOpen) UpdateMovement(player, camera, dt);
 
         BeginTextureMode(viewTarget);
         ClearBackground(BLACK);
@@ -136,6 +161,23 @@ int main() {
         const float canvasX = ((float)GetScreenWidth() - canvasW) * 0.5f;
         const float canvasY = ((float)GetScreenHeight() - canvasH) * 0.5f;
 
+        // Mouse in canvas (overlay pixel) space, so the painted key is the
+        // click target at any window size.
+        Vector2 canvasMouse = { -1.0f, -1.0f };
+        if (scale > 0.0f) {
+            const Vector2 mouse = GetMousePosition();
+            canvasMouse = { (mouse.x - canvasX)/scale, (mouse.y - canvasY)/scale };
+        }
+        const bool clicked = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        if (clicked && CheckCollisionPointRec(canvasMouse, MENU_KEY)) {
+            optionsOpen = !optionsOpen;
+        }
+        if (clicked && optionsOpen && CheckCollisionPointRec(canvasMouse, MENU_FULLSCREEN_ITEM)) {
+            ToggleFullscreen();
+        }
+        const bool fullscreenHover = optionsOpen && CheckCollisionPointRec(canvasMouse, MENU_FULLSCREEN_ITEM);
+        const bool keyHover = CheckCollisionPointRec(canvasMouse, MENU_KEY);
+
         BeginDrawing();
         ClearBackground(BLACK);
         DrawTexturePro(
@@ -144,12 +186,29 @@ int main() {
             Rectangle{ canvasX + VIEW_X * scale, canvasY + VIEW_Y * scale, VIEW_W * scale, VIEW_H * scale },
             Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
         );
+        if (optionsOpen) {
+            // Draw on the CRT glass in canvas pixels, under the overlay so the
+            // monitor frame and glare stay on top of it.
+            Camera2D canvasSpace = {};
+            canvasSpace.offset = Vector2{ canvasX, canvasY };
+            canvasSpace.zoom = scale;
+            BeginMode2D(canvasSpace);
+            DrawOptionsMenu(IsWindowFullscreen(), fullscreenHover);
+            EndMode2D();
+        }
         DrawTexturePro(
             overlay,
             Rectangle{ 0.0f, 0.0f, (float)overlay.width, (float)overlay.height },
             Rectangle{ canvasX, canvasY, canvasW, canvasH },
             Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
         );
+        if (keyHover) {
+            DrawRectangleLinesEx(
+                Rectangle{ canvasX + MENU_KEY.x * scale, canvasY + MENU_KEY.y * scale,
+                           MENU_KEY.width * scale, MENU_KEY.height * scale },
+                2.0f, RAYWHITE
+            );
+        }
         EndDrawing();
     }
 
