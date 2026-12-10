@@ -8,11 +8,11 @@ static const int DUNGEON_MAP[MAP_H][MAP_W] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
     {1, 0, 0, 0, 1, 1, 1, 0, 0, 1},
-    {1, 1, 1, 0, 1, 0, 0, 0, 1, 1},
+    {1, 1, 1, 0, 0, 0, 0, 0, 1, 1},
     {1, 0, 0, 0, 1, 0, 1, 1, 1, 1},
-    {1, 0, 1, 1, 1, 0, 1, 0, 1, 1},
+    {1, 0, 1, 1, 0, 0, 1, 0, 1, 1},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
-    {1, 1, 1, 1, 1, 0, 1, 1, 1, 1},
+    {1, 1, 1, 1, 0, 0, 1, 1, 1, 1},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
@@ -56,8 +56,8 @@ int main() {
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        const float moveSpeed = 1.0f;
-        const float rotSpeed = 1.4f;
+        const float moveSpeed = 2.0f;
+        const float rotSpeed = 1.8f;
         const float margin = 0.2f;
 
         if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) yaw -= rotSpeed * dt;
