@@ -63,7 +63,8 @@ enum TileType {
     TILE_WALL_TIMBER_PLANKS_BOARDED = 53,
     TILE_WALL_TIMBER_PLANKS_CROSS = 54,
     TILE_WALL_TIMBER_PLANKS_DIAGONAL = 55,
-    TILE_COUNT = 56
+    TILE_WALL_GROUND_DIRT = 56,
+    TILE_COUNT = 57
 };
 
 static const char* TILE_TEXTURE_PATHS[TILE_COUNT] = {
@@ -123,6 +124,7 @@ static const char* TILE_TEXTURE_PATHS[TILE_COUNT] = {
     "img/assets/retro-textures-fantasy/timber_square_planks_boarded.png", // TILE_WALL_TIMBER_PLANKS_BOARDED
     "img/assets/retro-textures-fantasy/timber_square_planks_cross.png", // TILE_WALL_TIMBER_PLANKS_CROSS
     "img/assets/retro-textures-fantasy/timber_square_planks_diagonal.png", // TILE_WALL_TIMBER_PLANKS_DIAGONAL
+    "img/assets/retro-textures-fantasy/floor_ground_dirt.png", // TILE_WALL_GROUND_DIRT
 };
 
 enum WallPiece {
@@ -258,7 +260,7 @@ static bool IsWallTile(int tile) {
            tile == TILE_WALL_TIMBER_CLAY_DIAGONAL || tile == TILE_WALL_TIMBER_FRAME ||
            tile == TILE_WALL_TIMBER_FRAME_DIAGONAL || tile == TILE_WALL_TIMBER_PLANKS ||
            tile == TILE_WALL_TIMBER_PLANKS_BOARDED || tile == TILE_WALL_TIMBER_PLANKS_CROSS ||
-           tile == TILE_WALL_TIMBER_PLANKS_DIAGONAL;
+           tile == TILE_WALL_TIMBER_PLANKS_DIAGONAL || tile == TILE_WALL_GROUND_DIRT;
 }
 
 static bool IsFloorTile(int tile) {
