@@ -23,12 +23,12 @@ static const int ACTION_TURN_LEFT = 4;
 static const int ACTION_TURN_RIGHT = 5;
 
 struct Player {
-    int col = 5;
+    int col = 15;
     int row = 5;
     float yaw = -1.57079632679f;
-    float fromX = 5.5f;
+    float fromX = 15.5f;
     float fromZ = 5.5f;
-    float toX = 5.5f;
+    float toX = 15.5f;
     float toZ = 5.5f;
     float fromYaw = -1.57079632679f;
     float toYaw = -1.57079632679f;

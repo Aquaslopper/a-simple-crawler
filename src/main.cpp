@@ -81,8 +81,8 @@ int main() {
     RenderTexture2D viewTarget = LoadRenderTexture(VIEW_W, VIEW_H);
 
     Camera3D camera = {};
-    camera.position = Vector3{ 5.5f, 0.5f, 5.5f };
-    camera.target = Vector3{ 3.0f, 0.5f, 4.5f };
+    camera.position = Vector3{ 15.5f, 0.5f, 5.5f };
+    camera.target = Vector3{ 15.5f, 0.5f, 4.5f };
     camera.up = Vector3{ 0.0f, 1.0f, 0.0f };
     camera.fovy = 50.0f;
     camera.projection = CAMERA_PERSPECTIVE;
