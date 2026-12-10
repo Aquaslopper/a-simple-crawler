@@ -1,21 +1,9 @@
 #include "raylib.h"
+#include "textures.h"
+#include "levels.h"
+#include "movement.h"
 
 #include <cmath>
-
-static const int MAP_W = 10;
-static const int MAP_H = 10;
-static const int DUNGEON_MAP[MAP_H][MAP_W] = {
-    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
-    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
-    {1, 0, 0, 0, 1, 1, 1, 0, 0, 1},
-    {1, 1, 1, 0, 0, 0, 0, 0, 1, 1},
-    {1, 0, 0, 0, 1, 0, 1, 1, 1, 1},
-    {1, 0, 1, 1, 0, 0, 1, 0, 1, 1},
-    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
-    {1, 1, 1, 1, 0, 0, 1, 1, 1, 1},
-    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
-    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
-};
 
 static const int SCREEN_W = 1920;
 static const int SCREEN_H = 1080;
@@ -24,26 +12,67 @@ static const int VIEW_Y = 202;
 static const int VIEW_W = 698;
 static const int VIEW_H = 505;
 
-static bool IsWalkable(float x, float z) {
-    int col = (int)floorf(x);
-    int row = (int)floorf(z);
-    if (col < 0 || col >= MAP_W || row < 0 || row >= MAP_H) return false;
-    return DUNGEON_MAP[row][col] == 0;
+// left/right are texture-space edges as seen from outside each wall face.
+static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
+    const int tile = DUNGEON_MAP[row][col];
+    const int lc = col + leftCol, lr = row + leftRow;
+    const int rc = col - leftCol, rr = row - leftRow;
+    const bool leftContinues = lc >= 0 && lc < MAP_W && lr >= 0 && lr < MAP_H &&
+                               DUNGEON_MAP[lr][lc] == tile;
+    const bool rightContinues = rc >= 0 && rc < MAP_W && rr >= 0 && rr < MAP_H &&
+                                DUNGEON_MAP[rr][rc] == tile;
+    if (!leftContinues && !rightContinues) return PIECE_BOTH;
+    if (!leftContinues) return PIECE_LEFT;
+    if (!rightContinues) return PIECE_RIGHT;
+    return PIECE_CENTER;
 }
 
 int main() {
     InitWindow(SCREEN_W, SCREEN_H, "a-simple-crawler");
     SetTargetFPS(60);
 
-    Texture2D wallTex = LoadTexture("img/assets/retro-textures-fantasy/wall_brick_stone_center_depth.png");
-    Texture2D floorTex = LoadTexture("img/assets/retro-textures-fantasy/floor_stone_pattern.png");
+    Texture2D tileTextures[TILE_COUNT];
+    Model tileModels[TILE_COUNT];
+    for (int i = 0; i < TILE_COUNT; i++) {
+        tileTextures[i] = LoadTexture(TILE_TEXTURE_PATHS[i]);
+        if (IsFloorTile(i)) {
+            tileModels[i] = LoadModelFromMesh(GenMeshCube(1.0f, 0.02f, 1.0f));
+        } else {
+            tileModels[i] = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+        }
+        SetMaterialTexture(&tileModels[i].materials[0], MATERIAL_MAP_DIFFUSE, tileTextures[i]);
+    }
+    // Rotate the horizontal plane +90 degrees around X: top of the image
+    // becomes +Y, its normal becomes +Z. Yaw below orients each wall face.
+    const Matrix wallFaceRotation = {
+        1, 0,  0, 0,
+        0, 0, -1, 0,
+        0, 1,  0, 0,
+        0, 0,  0, 1
+    };
+    Texture2D stonePieceTextures[PIECE_COUNT];
+    Model stonePieceModels[PIECE_COUNT];
+    Texture2D sandPieceTextures[PIECE_COUNT];
+    Model sandPieceModels[PIECE_COUNT];
+    for (int i = 0; i < PIECE_COUNT; i++) {
+        stonePieceTextures[i] = LoadTexture(WALL_STONE_PIECES[i]);
+        stonePieceModels[i] = LoadModelFromMesh(GenMeshPlane(1.0f, 1.0f, 1, 1));
+        stonePieceModels[i].transform = wallFaceRotation;
+        SetMaterialTexture(&stonePieceModels[i].materials[0], MATERIAL_MAP_DIFFUSE, stonePieceTextures[i]);
+        sandPieceTextures[i] = LoadTexture(WALL_SAND_PIECES[i]);
+        sandPieceModels[i] = LoadModelFromMesh(GenMeshPlane(1.0f, 1.0f, 1, 1));
+        sandPieceModels[i].transform = wallFaceRotation;
+        SetMaterialTexture(&sandPieceModels[i].materials[0], MATERIAL_MAP_DIFFUSE, sandPieceTextures[i]);
+    }
+    Texture2D ceilingTextures[CEILING_COUNT];
+    Model ceilingModels[CEILING_COUNT];
+    for (int i = 0; i < CEILING_COUNT; i++) {
+        ceilingTextures[i] = LoadTexture(CEILING_PATHS[i]);
+        ceilingModels[i] = LoadModelFromMesh(GenMeshCube(1.0f, 0.02f, 1.0f));
+        SetMaterialTexture(&ceilingModels[i].materials[0], MATERIAL_MAP_DIFFUSE, ceilingTextures[i]);
+    }
     Texture2D overlay = LoadTexture("img/overlay.png");
     RenderTexture2D viewTarget = LoadRenderTexture(VIEW_W, VIEW_H);
-
-    Model wallModel = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
-    SetMaterialTexture(&wallModel.materials[0], MATERIAL_MAP_DIFFUSE, wallTex);
-    Model slabModel = LoadModelFromMesh(GenMeshCube(1.0f, 0.02f, 1.0f));
-    SetMaterialTexture(&slabModel.materials[0], MATERIAL_MAP_DIFFUSE, floorTex);
 
     Camera3D camera = {};
     camera.position = Vector3{ 5.5f, 0.5f, 5.5f };
@@ -52,48 +81,11 @@ int main() {
     camera.fovy = 50.0f;
     camera.projection = CAMERA_PERSPECTIVE;
 
-    float yaw = -1.57079632679f; // facing -Z
+    Player player;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        const float moveSpeed = 1.6f;
-        const float rotSpeed = 1.8f;
-        const float margin = 0.2f;
-
-        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) yaw -= rotSpeed * dt;
-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) yaw += rotSpeed * dt;
-
-        Vector3 forward = { cosf(yaw), 0.0f, sinf(yaw) };
-
-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W)) {
-            Vector3 next = {
-                camera.position.x + forward.x * moveSpeed * dt,
-                camera.position.y,
-                camera.position.z + forward.z * moveSpeed * dt
-            };
-            float mx = (forward.x > 0.0f) ? margin : -margin;
-            float mz = (forward.z > 0.0f) ? margin : -margin;
-            if (IsWalkable(next.x + mx, camera.position.z)) camera.position.x = next.x;
-            if (IsWalkable(camera.position.x, next.z + mz)) camera.position.z = next.z;
-        }
-
-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S)) {
-            Vector3 next = {
-                camera.position.x - forward.x * moveSpeed * dt,
-                camera.position.y,
-                camera.position.z - forward.z * moveSpeed * dt
-            };
-            float mx = (forward.x > 0.0f) ? -margin : margin;
-            float mz = (forward.z > 0.0f) ? -margin : margin;
-            if (IsWalkable(next.x + mx, camera.position.z)) camera.position.x = next.x;
-            if (IsWalkable(camera.position.x, next.z + mz)) camera.position.z = next.z;
-        }
-
-        camera.target = Vector3{
-            camera.position.x + forward.x,
-            camera.position.y,
-            camera.position.z + forward.z
-        };
+        UpdateMovement(player, camera, dt);
 
         BeginTextureMode(viewTarget);
         ClearBackground(BLACK);
@@ -102,11 +94,30 @@ int main() {
             for (int col = 0; col < MAP_W; col++) {
                 float x = (float)col + 0.5f;
                 float z = (float)row + 0.5f;
-                if (DUNGEON_MAP[row][col] == 1) {
-                    DrawModel(wallModel, Vector3{ x, 0.5f, z }, 1.0f, WHITE);
+                int tile = DUNGEON_MAP[row][col];
+                if (IsWallTile(tile)) {
+                    if (HasWallPieces(tile)) {
+                        // South, east, north, west: skip faces hidden by walls.
+                        static const int dx[4] = {0, 1, 0, -1};
+                        static const int dz[4] = {1, 0, -1, 0};
+                        for (int face = 0; face < 4; face++) {
+                            const int nc = col + dx[face], nr = row + dz[face];
+                            if (nc < 0 || nc >= MAP_W || nr < 0 || nr >= MAP_H ||
+                                IsWallTile(DUNGEON_MAP[nr][nc])) continue;
+                            const int piece = GetWallPiece(col, row, -dz[face], dx[face]);
+                            const Model wallFace = tile == TILE_WALL_STONE ?
+                                stonePieceModels[piece] : sandPieceModels[piece];
+                            DrawModelEx(wallFace,
+                                Vector3{x + dx[face]*0.5f, 0.5f, z + dz[face]*0.5f},
+                                Vector3{0.0f, 1.0f, 0.0f}, face*90.0f,
+                                Vector3{1.0f, 1.0f, 1.0f}, WHITE);
+                        }
+                    } else {
+                        DrawModel(tileModels[tile], Vector3{x, 0.5f, z}, 1.0f, WHITE);
+                    }
                 } else {
-                    DrawModel(slabModel, Vector3{ x, -0.01f, z }, 1.0f, WHITE);
-                    DrawModel(slabModel, Vector3{ x, 1.01f, z }, 1.0f, WHITE);
+                    DrawModel(tileModels[tile], Vector3{ x, -0.01f, z }, 1.0f, WHITE);
+                    DrawModel(ceilingModels[CEILING_MAP[row][col]], Vector3{ x, 1.01f, z }, 1.0f, WHITE);
                 }
             }
         }
@@ -125,12 +136,22 @@ int main() {
         EndDrawing();
     }
 
-    UnloadModel(slabModel);
-    UnloadModel(wallModel);
+    for (int i = 0; i < CEILING_COUNT; i++) {
+        UnloadModel(ceilingModels[i]);
+        UnloadTexture(ceilingTextures[i]);
+    }
+    for (int i = 0; i < PIECE_COUNT; i++) {
+        UnloadModel(stonePieceModels[i]);
+        UnloadTexture(stonePieceTextures[i]);
+        UnloadModel(sandPieceModels[i]);
+        UnloadTexture(sandPieceTextures[i]);
+    }
+    for (int i = 0; i < TILE_COUNT; i++) {
+        UnloadModel(tileModels[i]);
+        UnloadTexture(tileTextures[i]);
+    }
     UnloadRenderTexture(viewTarget);
     UnloadTexture(overlay);
-    UnloadTexture(floorTex);
-    UnloadTexture(wallTex);
     CloseWindow();
 
     return 0;
