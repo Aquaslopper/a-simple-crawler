@@ -2,19 +2,19 @@
 
 #include <cmath>
 
-static const int MAP_W = 6;
+static const int MAP_W = 10;
 static const int MAP_H = 10;
 static const int DUNGEON_MAP[MAP_H][MAP_W] = {
-    {1, 1, 1, 1, 1, 1},
-    {1, 0, 0, 0, 0, 1},
-    {1, 0, 0, 0, 0, 1},
-    {1, 1, 0, 0, 1, 1},
-    {1, 1, 0, 0, 1, 1},
-    {1, 1, 0, 0, 1, 1},
-    {1, 0, 0, 0, 0, 1},
-    {1, 0, 0, 0, 0, 1},
-    {1, 0, 0, 0, 0, 1},
-    {1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+    {1, 0, 0, 0, 1, 1, 1, 0, 0, 1},
+    {1, 1, 1, 0, 0, 0, 0, 0, 1, 1},
+    {1, 0, 0, 0, 1, 0, 1, 1, 1, 1},
+    {1, 0, 1, 1, 0, 0, 1, 0, 1, 1},
+    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+    {1, 1, 1, 1, 0, 0, 1, 1, 1, 1},
+    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 
 static const int SCREEN_W = 1920;
@@ -35,8 +35,8 @@ int main() {
     InitWindow(SCREEN_W, SCREEN_H, "a-simple-crawler");
     SetTargetFPS(60);
 
-    Texture2D wallTex = LoadTexture("img/assets/retro-textures-fantasy/wall_brick_sand_center.png");
-    Texture2D floorTex = LoadTexture("img/assets/retro-textures-fantasy/floor_tiles_tan_large.png");
+    Texture2D wallTex = LoadTexture("img/assets/retro-textures-fantasy/wall_brick_stone_center_depth.png");
+    Texture2D floorTex = LoadTexture("img/assets/retro-textures-fantasy/floor_stone_pattern.png");
     Texture2D overlay = LoadTexture("img/overlay.png");
     RenderTexture2D viewTarget = LoadRenderTexture(VIEW_W, VIEW_H);
 
@@ -49,7 +49,7 @@ int main() {
     camera.position = Vector3{ 3.0f, 0.5f, 5.5f };
     camera.target = Vector3{ 3.0f, 0.5f, 4.5f };
     camera.up = Vector3{ 0.0f, 1.0f, 0.0f };
-    camera.fovy = 70.0f;
+    camera.fovy = 50.0f;
     camera.projection = CAMERA_PERSPECTIVE;
 
     float yaw = -1.57079632679f; // facing -Z
