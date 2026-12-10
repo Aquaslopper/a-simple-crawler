@@ -28,6 +28,8 @@ static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
 }
 
 int main() {
+    // The window can be resized; the fixed 1920x1080 canvas is scaled to fit.
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(SCREEN_W, SCREEN_H, "a-simple-crawler");
     SetTargetFPS(60);
 
@@ -124,15 +126,30 @@ int main() {
         EndMode3D();
         EndTextureMode();
 
+        // Fit the fixed 1920x1080 canvas (overlay + crawler view) into the
+        // window, centred and aspect-preserving. Textures are drawn 1:1 at
+        // scale 1.0 and nearest-sampled otherwise, so the art stays crisp.
+        const float scale = fminf((float)GetScreenWidth() / SCREEN_W,
+                                  (float)GetScreenHeight() / SCREEN_H);
+        const float canvasW = SCREEN_W * scale;
+        const float canvasH = SCREEN_H * scale;
+        const float canvasX = ((float)GetScreenWidth() - canvasW) * 0.5f;
+        const float canvasY = ((float)GetScreenHeight() - canvasH) * 0.5f;
+
         BeginDrawing();
         ClearBackground(BLACK);
-        DrawTextureRec(
+        DrawTexturePro(
             viewTarget.texture,
             Rectangle{ 0.0f, 0.0f, (float)viewTarget.texture.width, -(float)viewTarget.texture.height },
-            Vector2{ (float)VIEW_X, (float)VIEW_Y },
-            WHITE
+            Rectangle{ canvasX + VIEW_X * scale, canvasY + VIEW_Y * scale, VIEW_W * scale, VIEW_H * scale },
+            Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
         );
-        DrawTexture(overlay, 0, 0, WHITE);
+        DrawTexturePro(
+            overlay,
+            Rectangle{ 0.0f, 0.0f, (float)overlay.width, (float)overlay.height },
+            Rectangle{ canvasX, canvasY, canvasW, canvasH },
+            Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
+        );
         EndDrawing();
     }
 
