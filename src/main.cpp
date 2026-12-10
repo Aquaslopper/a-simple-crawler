@@ -2,39 +2,7 @@
 #include "textures.h"
 #include "levels.h"
 #include "movement.h"
-
-#include <cmath>
-
-static const int SCREEN_W = 1920;
-static const int SCREEN_H = 1080;
-static const int VIEW_X = 612;
-static const int VIEW_Y = 202;
-static const int VIEW_W = 698;
-static const int VIEW_H = 505;
-
-// Chipped key in the cartoon keyboard's top row; clicking it opens options.
-static const Rectangle MENU_KEY = { 540.0f, 894.0f, 86.0f, 48.0f };
-// Options panel, drawn inside the CRT's transparent screen cut-out.
-static const Rectangle MENU_PANEL = { 648.0f, 246.0f, 612.0f, 424.0f };
-static const Rectangle MENU_FULLSCREEN_ITEM = {
-    MENU_PANEL.x + 26.0f, MENU_PANEL.y + 104.0f,
-    MENU_PANEL.width - 52.0f, 64.0f
-};
-
-static void DrawOptionsMenu(bool fullscreen, bool fullscreenHover) {
-    DrawRectangleRec(MENU_PANEL, Fade(BLACK, 0.9f));
-    DrawRectangleLinesEx(MENU_PANEL, 3.0f, LIGHTGRAY);
-    DrawText("OPTIONS", (int)MENU_PANEL.x + 26, (int)MENU_PANEL.y + 24, 36, RAYWHITE);
-    DrawLine((int)MENU_PANEL.x + 26, (int)MENU_PANEL.y + 84,
-             (int)(MENU_PANEL.x + MENU_PANEL.width) - 26, (int)MENU_PANEL.y + 84, GRAY);
-    if (fullscreenHover) DrawRectangleRec(MENU_FULLSCREEN_ITEM, Fade(RAYWHITE, 0.12f));
-    DrawText(TextFormat("FULLSCREEN: %s", fullscreen ? "ON" : "OFF"),
-             (int)MENU_FULLSCREEN_ITEM.x + 22,
-             (int)(MENU_FULLSCREEN_ITEM.y + (MENU_FULLSCREEN_ITEM.height - 28.0f)*0.5f),
-             28, fullscreenHover ? WHITE : LIGHTGRAY);
-    DrawText("CLICK THE KEY AGAIN TO CLOSE", (int)MENU_PANEL.x + 26,
-             (int)(MENU_PANEL.y + MENU_PANEL.height) - 40, 18, GRAY);
-}
+#include "overlay.h"
 
 // left/right are texture-space edges as seen from outside each wall face.
 static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
@@ -108,11 +76,12 @@ int main() {
     camera.projection = CAMERA_PERSPECTIVE;
 
     Player player;
-    bool optionsOpen = false;
+    Overlay overlayUi;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        if (!optionsOpen) UpdateMovement(player, camera, dt);
+        UpdateOverlay(overlayUi, FitCanvasToWindow());
+        if (!overlayUi.optionsOpen) UpdateMovement(player, camera, dt);
 
         BeginTextureMode(viewTarget);
         ClearBackground(BLACK);
@@ -151,64 +120,19 @@ int main() {
         EndMode3D();
         EndTextureMode();
 
-        // Fit the fixed 1920x1080 canvas (overlay + crawler view) into the
-        // window, centred and aspect-preserving. Textures are drawn 1:1 at
-        // scale 1.0 and nearest-sampled otherwise, so the art stays crisp.
-        const float scale = fminf((float)GetScreenWidth() / SCREEN_W,
-                                  (float)GetScreenHeight() / SCREEN_H);
-        const float canvasW = SCREEN_W * scale;
-        const float canvasH = SCREEN_H * scale;
-        const float canvasX = ((float)GetScreenWidth() - canvasW) * 0.5f;
-        const float canvasY = ((float)GetScreenHeight() - canvasH) * 0.5f;
-
-        // Mouse in canvas (overlay pixel) space, so the painted key is the
-        // click target at any window size.
-        Vector2 canvasMouse = { -1.0f, -1.0f };
-        if (scale > 0.0f) {
-            const Vector2 mouse = GetMousePosition();
-            canvasMouse = { (mouse.x - canvasX)/scale, (mouse.y - canvasY)/scale };
-        }
-        const bool clicked = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-        if (clicked && CheckCollisionPointRec(canvasMouse, MENU_KEY)) {
-            optionsOpen = !optionsOpen;
-        }
-        if (clicked && optionsOpen && CheckCollisionPointRec(canvasMouse, MENU_FULLSCREEN_ITEM)) {
-            ToggleFullscreen();
-        }
-        const bool fullscreenHover = optionsOpen && CheckCollisionPointRec(canvasMouse, MENU_FULLSCREEN_ITEM);
-        const bool keyHover = CheckCollisionPointRec(canvasMouse, MENU_KEY);
+        // Recomputed after the menu may have toggled fullscreen.
+        const CanvasFit canvas = FitCanvasToWindow();
 
         BeginDrawing();
         ClearBackground(BLACK);
         DrawTexturePro(
             viewTarget.texture,
             Rectangle{ 0.0f, 0.0f, (float)viewTarget.texture.width, -(float)viewTarget.texture.height },
-            Rectangle{ canvasX + VIEW_X * scale, canvasY + VIEW_Y * scale, VIEW_W * scale, VIEW_H * scale },
+            Rectangle{ canvas.x + VIEW_X * canvas.scale, canvas.y + VIEW_Y * canvas.scale,
+                       VIEW_W * canvas.scale, VIEW_H * canvas.scale },
             Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
         );
-        if (optionsOpen) {
-            // Draw on the CRT glass in canvas pixels, under the overlay so the
-            // monitor frame and glare stay on top of it.
-            Camera2D canvasSpace = {};
-            canvasSpace.offset = Vector2{ canvasX, canvasY };
-            canvasSpace.zoom = scale;
-            BeginMode2D(canvasSpace);
-            DrawOptionsMenu(IsWindowFullscreen(), fullscreenHover);
-            EndMode2D();
-        }
-        DrawTexturePro(
-            overlay,
-            Rectangle{ 0.0f, 0.0f, (float)overlay.width, (float)overlay.height },
-            Rectangle{ canvasX, canvasY, canvasW, canvasH },
-            Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
-        );
-        if (keyHover) {
-            DrawRectangleLinesEx(
-                Rectangle{ canvasX + MENU_KEY.x * scale, canvasY + MENU_KEY.y * scale,
-                           MENU_KEY.width * scale, MENU_KEY.height * scale },
-                2.0f, RAYWHITE
-            );
-        }
+        DrawOverlay(overlay, canvas, overlayUi);
         EndDrawing();
     }
 
