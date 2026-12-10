@@ -56,7 +56,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        const float moveSpeed = 2.0f;
+        const float moveSpeed = 1.6f;
         const float rotSpeed = 1.8f;
         const float margin = 0.2f;
 
