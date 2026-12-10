@@ -2,15 +2,7 @@
 #include "textures.h"
 #include "levels.h"
 #include "movement.h"
-
-#include <cmath>
-
-static const int SCREEN_W = 1920;
-static const int SCREEN_H = 1080;
-static const int VIEW_X = 612;
-static const int VIEW_Y = 202;
-static const int VIEW_W = 698;
-static const int VIEW_H = 505;
+#include "overlay.h"
 
 // left/right are texture-space edges as seen from outside each wall face.
 static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
@@ -28,6 +20,8 @@ static int GetWallPiece(int col, int row, int leftCol, int leftRow) {
 }
 
 int main() {
+    // The window can be resized; the fixed 1920x1080 canvas is scaled to fit.
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(SCREEN_W, SCREEN_H, "a-simple-crawler");
     SetTargetFPS(60);
 
@@ -82,10 +76,12 @@ int main() {
     camera.projection = CAMERA_PERSPECTIVE;
 
     Player player;
+    Overlay overlayUi;
 
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
-        UpdateMovement(player, camera, dt);
+        UpdateOverlay(overlayUi, FitCanvasToWindow());
+        if (!overlayUi.optionsOpen) UpdateMovement(player, camera, dt);
 
         BeginTextureMode(viewTarget);
         ClearBackground(BLACK);
@@ -124,15 +120,19 @@ int main() {
         EndMode3D();
         EndTextureMode();
 
+        // Recomputed after the menu may have toggled fullscreen.
+        const CanvasFit canvas = FitCanvasToWindow();
+
         BeginDrawing();
         ClearBackground(BLACK);
-        DrawTextureRec(
+        DrawTexturePro(
             viewTarget.texture,
             Rectangle{ 0.0f, 0.0f, (float)viewTarget.texture.width, -(float)viewTarget.texture.height },
-            Vector2{ (float)VIEW_X, (float)VIEW_Y },
-            WHITE
+            Rectangle{ canvas.x + VIEW_X * canvas.scale, canvas.y + VIEW_Y * canvas.scale,
+                       VIEW_W * canvas.scale, VIEW_H * canvas.scale },
+            Vector2{ 0.0f, 0.0f }, 0.0f, WHITE
         );
-        DrawTexture(overlay, 0, 0, WHITE);
+        DrawOverlay(overlay, canvas, overlayUi);
         EndDrawing();
     }
 
